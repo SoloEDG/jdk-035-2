@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { computed } from "vue";
-import { ChevronUp, Cpu, Flag, Radio, ScanLine } from "lucide-vue-next";
+import { ChevronUp, Cpu, Flag, GitFork, Radio, ScanLine } from "lucide-vue-next";
 import { cellKey, sameCell, type Cell, type Direction } from "@/shared/grid";
-import type { GuardMode, Level } from "@/shared/world";
+import type { GuardMode, JunctionChoices, Level } from "@/shared/world";
+import { conveyorCells } from "@/features/conveyor";
 
 const props = defineProps<{
   level: Level;
@@ -10,9 +11,22 @@ const props = defineProps<{
   guards: readonly { id: string; cell: Cell; facing: Direction; mode: GuardMode; target: Cell | null }[];
   visibility: Set<string>;
   secured: boolean;
+  choices: JunctionChoices;
 }>();
 
 const facingAngle: Record<Direction, number> = { north: 0, east: 90, south: 180, west: 270 };
+const conveyor = computed(() => {
+  const byCell = new Map<string, { direction: Direction | null; junctionId: string | null }>();
+  for (const entry of conveyorCells(props.level)) {
+    if (entry.junction) {
+      const direction = entry.junction.options[props.choices[entry.junction.id]].direction;
+      byCell.set(cellKey(entry.cell), { direction, junctionId: entry.junction.id });
+    } else {
+      byCell.set(cellKey(entry.cell), { direction: entry.direction, junctionId: null });
+    }
+  }
+  return byCell;
+});
 const cells = computed(() => props.level.tiles.map((tile, i) => {
   const cell = { x: i % props.level.columns, y: Math.floor(i / props.level.columns) };
   const key = cellKey(cell);
@@ -22,7 +36,8 @@ const cells = computed(() => props.level.tiles.map((tile, i) => {
     visible: props.visibility.has(key),
     player: sameCell(props.player.cell, cell),
     objective: !props.secured && sameCell(props.level.objective, cell),
-    exit: sameCell(props.level.exit, cell)
+    exit: sameCell(props.level.exit, cell),
+    arrow: conveyor.value.get(key) ?? null
   };
 }));
 </script>
@@ -39,6 +54,13 @@ const cells = computed(() => props.level.tiles.map((tile, i) => {
       <div v-for="cell in cells" :key="cell.key" class="tile" :class="[cell.tile, { 'in-sight': cell.visible }]"
         :data-cell="cell.key" :data-terrain="cell.tile" :data-visible="cell.visible || undefined">
         <i v-if="cell.tile === 'shelf'" class="shelf-lines" aria-hidden="true" />
+        <template v-if="cell.arrow">
+          <ChevronUp v-if="cell.arrow.direction" class="tile-icon arrow-marker"
+            :class="{ 'junction-arrow': cell.arrow.junctionId }"
+            :style="{ transform: `rotate(${facingAngle[cell.arrow.direction]}deg)` }" aria-hidden="true" />
+          <GitFork v-if="cell.arrow.junctionId" class="junction-fork" aria-hidden="true" />
+          <span v-if="cell.arrow.junctionId" class="junction-tag">{{ cell.arrow.junctionId }}</span>
+        </template>
         <ScanLine v-if="cell.exit" class="tile-icon exit-marker" :class="{ ready: secured }" />
         <Flag v-if="cell.exit" class="tile-icon exit-flag" :class="{ ready: secured }" />
         <Cpu v-if="cell.objective" class="tile-icon objective-marker" />

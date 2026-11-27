@@ -32,6 +32,23 @@ export function advanceGuards(level: Level, guards: readonly Guard[]): Guard[] {
   });
 }
 
+/**
+ * 只推进不在箭头回路上的守卫；回路骑手（含玩家占用的格）在本阶段
+ * 保持原位，由传送阶段统一同时移动。骑手所在格视为永久占用，
+ * 巡逻守卫不得走入。
+ */
+export function advanceGuardsExceptRiders(level: Level, guards: readonly Guard[], riderCells: ReadonlySet<string>): Guard[] {
+  const occupied = new Set(guards.map((guard) => cellKey(guard.cell)));
+  for (const cell of riderCells) occupied.add(cell);
+  return guards.map((guard) => {
+    if (riderCells.has(cellKey(guard.cell))) return guard;
+    occupied.delete(cellKey(guard.cell));
+    const moved = advanceOne(level, guard, occupied);
+    occupied.add(cellKey(moved.cell));
+    return moved;
+  });
+}
+
 export function respondToClues(guards: readonly Guard[], readings: readonly GuardPerception[]): Guard[] {
   return guards.map((guard) => {
     const clue = readings.find((reading) => reading.id === guard.route.id)?.clue;

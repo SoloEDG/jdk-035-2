@@ -5,9 +5,10 @@ import { archive, MapLegend, SceneMap } from "@/features/map";
 import { keyboardIntent, PlayerControls } from "@/features/player";
 import { PatrolPanel } from "@/features/patrol";
 import { AlertPanel, visibleCells } from "@/features/alert";
+import { ConveyorPanel } from "@/features/conveyor";
 import { EventLog, MissionPanel, phaseLabels } from "@/features/mission";
 import type { Command, Stance } from "@/shared/world";
-import { applyCommand, startSession } from "./session";
+import { applyCommand, setJunctionChoice, startSession } from "./session";
 
 const session = shallowRef(startSession());
 const finished = computed(() => session.value.objective.phase === "escaped" || session.value.objective.phase === "caught");
@@ -23,6 +24,10 @@ function send(command: Command) {
 function setStance(stance: Stance) {
   if (finished.value) return;
   session.value = { ...session.value, actor: { ...session.value.actor, stance } };
+}
+
+function choose(junctionId: string, choice: "first" | "second") {
+  session.value = setJunctionChoice(session.value, junctionId, choice);
 }
 
 function onKeydown(event: KeyboardEvent) {
@@ -52,13 +57,15 @@ onUnmounted(() => window.removeEventListener("keydown", onKeydown));
     <div class="workspace-columns">
       <section class="board" aria-label="行动区">
         <SceneMap :level="archive" :player="session.actor" :guards="mapGuards" :visibility="visibility"
-          :secured="session.objective.securedAt !== null" />
+          :secured="session.objective.securedAt !== null" :choices="session.choices" />
         <MapLegend />
         <PlayerControls :actor="session.actor" :finished="finished" @command="send" @stance="setStance" />
         <p v-if="finished" class="outcome" :class="session.objective.phase" role="status">{{ phaseLabels[session.objective.phase] }}</p>
       </section>
       <aside class="telemetry" aria-label="任务情报">
         <MissionPanel :objective="session.objective" />
+        <ConveyorPanel :level="archive" :actor="session.actor" :guards="session.guards"
+          :choices="session.choices" :core-secured="session.objective.securedAt !== null" @choose="choose" />
         <AlertPanel :readings="session.readings" />
         <PatrolPanel :guards="session.guards" />
         <EventLog :events="session.log" />

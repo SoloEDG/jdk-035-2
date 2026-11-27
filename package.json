@@ -3,7 +3,7 @@
   "private": true,
   "version": "1.0.0",
   "type": "module",
-  "scripts": { "dev": "vite", "typecheck": "vue-tsc --noEmit", "build": "vite build" },
+  "scripts": { "dev": "vite", "typecheck": "vue-tsc --noEmit", "build": "vite build", "test:conveyor": "esbuild tests/conveyor.test.ts --bundle --platform=node --format=esm --outfile=node_modules/.tmp/conveyor.mjs --alias:@=./src --loader:.vue=empty && node node_modules/.tmp/conveyor.mjs", "test:session": "esbuild tests/session.test.ts --bundle --platform=node --format=esm --outfile=node_modules/.tmp/session.mjs --alias:@=./src --loader:.vue=empty && node node_modules/.tmp/session.mjs", "test": "npm run test:conveyor && npm run test:session" },
   "dependencies": {
     "@fontsource/barlow-condensed": "^5.2.8",
     "@fontsource/ibm-plex-mono": "^5.2.7",
